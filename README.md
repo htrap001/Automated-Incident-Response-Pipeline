@@ -1,5 +1,5 @@
 # Automated-Incident-Response-Pipeline
-Developed a SIEM-less active-response network architecture utilizing Snort 3 in Inline (IPS) mode with the Netfilter Queue (NFQ) DAQ module to achieve sub-second threat containment.
+Developed SIEM-less active-response network architecture utilizing Snort 3 in Inline (IPS) mode with the Netfilter Queue (NFQ) DAQ module to achieve sub-second threat containment.
 🛠️ Step-by-Step Architecture
 You can run this entire project inside a single Virtual Machine or split it across tiny, lightweight Docker containers to keep RAM usage minimal.
 
