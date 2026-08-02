@@ -1,40 +1,101 @@
-# Automated-Incident-Response-Pipeline
-Developed SIEM-less active-response network architecture utilizing Snort 3 in Inline (IPS) mode with the Netfilter Queue (NFQ) DAQ module to achieve sub-second threat containment.
-🛠️ Step-by-Step Architecture
-You can run this entire project inside a single Virtual Machine or split it across tiny, lightweight Docker containers to keep RAM usage minimal.
+# Snort 2 IDS/IPS Lab on Ubuntu
 
-Step 1: Run Snort 3 in Inline (IPS) Mode
-Most people use Snort in IDS (Intrusion Detection) mode, where it just watches traffic copies. For this project, configure Snort 3 in IPS (Intrusion Prevention) mode using the DAQ (Data Acquisition) NFQ (Netfilter Queue) module.
+A lightweight, practical guide and setup for running **Snort 2** as a Network Intrusion Detection System (IDS) / Intrusion Prevention System (IPS) on Ubuntu Linux.
 
-This forces the Linux kernel to pass network packets directly through Snort before deciding whether to route them.
+## 🚀 Overview
 
-Configure your Linux firewall to route target traffic through Snort:
+This repository contains the configuration, custom rules, and verification scripts used to deploy Snort 2 on Ubuntu to detect and alert on malicious network traffic.
 
-Bash
-sudo iptables -A FORWARD -j NFQUEUE --queue-num 1
-Run Snort to process that queue:
+### Lab Topology
+```text
+[ Attacker / Client ] ---> ( Network Interface ) ---> [ Snort 2 IDS / Web Server ]
+                                                            │
+                                                     [ Alert Logs ]
+```
 
-Bash
-snort -Q --daq nfq --daq-var queue=1 -c /usr/local/etc/snort/snort.lua
-Step 2: Write "Active Block" Signatures
-Instead of using the standard alert action in your custom rules, use the drop action.
+---
 
-Write a custom signature targeting a specific L1 threat vector, such as an internal host attempting a malicious lateral movement technique (e.g., trying to exploit EternalBlue or brute-forcing a domain controller):
+## 🛠️ Installation & Setup
 
-Plaintext
-drop tcp $HOME_NET any -> $HONEYPOT_NET 445 (msg:"CRITICAL: Internal Lateral Movement Detected"; flow:to_server,established; content:"|ff|SMB"; sid:1000001; rev:1;)
-When Snort matches this signature, it drops the packet mid-flight so it never reaches the victim machine.
+### 1. Install Dependencies & Snort 2
+```bash
+sudo apt update
+sudo apt install -y snort ethtool curl
+```
+*(During installation, set your HOME_NET IP range, e.g., `192.168.1.0/24` or `10.0.2.0/24`)*
 
-Step 3: The Scripted Response (The "SIEM-less" Automation)
-To make this project truly unique, configure Snort to pipe its raw, high-speed binary alert channel (alert_fast or unified2) directly into a lightweight background Python script running as a system service.
+### 2. Disable Hardware Offloading
+To ensure Snort inspects all packets without kernel drops, disable NIC offloading on your sniffing interface (e.g., `eth0`):
 
-When your script detects that a local host has triggered a drop rule:
+```bash
+sudo ethtool -K eth0 rx off tx off sg off tso off gso off gro off lro off
+```
 
-It immediately invokes a Linux command to completely quarantine the compromised internal machine's MAC/IP address via the local firewall:
+---
 
-Bash
-sudo iptables -I INPUT -s [Compromised_Internal_IP] -j DROP
-It sends a rich payload webhook notification directly to a Discord or Slack channel dedicated to L1 Alerts, containing the attacker IP, the rule triggered, and a confirmation message: “Host isolated successfully.”
+## ⚙️ Configuration (`snort.conf`)
 
-📝 How to Frame This on Your Resume
-Automated Incident Response Pipeline: Developed a SIEM-less active-response network architecture utilizing Snort 3 in Inline (IPS) mode with the Netfilter Queue (NFQ) DAQ module to achieve sub-second threat containment.
+Edit `/etc/snort/snort.conf` and ensure your `HOME_NET` variable is set correctly:
+
+```text
+# Correct syntax for HOME_NET
+var HOME_NET 10.0.2.15/24
+var EXTERNAL_NET !$HOME_NET
+```
+
+### Validate Configuration
+```bash
+sudo snort -T -c /etc/snort/snort.conf
+```
+*Look for `Snort successfully validated the configuration!`*
+
+---
+
+## 🛡️ Custom Rules (`local.rules`)
+
+Add your custom detection rules to `/etc/snort/rules/local.rules`:
+
+```snort
+# Detect ICMP Ping
+alert icmp any any -> $HOME_NET any (msg:"ICMP Ping Detected"; sid:1000001; rev:1;)
+# ==========================================
+# Custom Snort 2 Rules
+# ==========================================
+
+# 1. ICMP Ping Detection
+alert icmp any any -> $HOME_NET any (msg:"[ALERT] ICMP Ping Detected"; sid:1000001; rev:1;)
+
+# 2. HTTP Suspicious Command Injection
+alert tcp any any -> $HOME_NET any (msg:"[ALERT] HTTP Command Injection Attempt"; content:"/bin/bash"; sid:1000002; rev:1;)
+
+# 3. Port Scan / TCP SYN Spike
+alert tcp any any -> $HOME_NET any (msg:"[ALERT] TCP Connection Attempt"; flags:S; sid:1000003; rev:1;)
+# Detect HTTP Basic Attack / Shell Attempt
+alert tcp any any -> $HOME_NET 80 (msg:"HTTP Bash Command Attempt"; content:"/bin/bash"; sid:1000002; rev:1;)
+```
+
+---
+
+## 🧪 Running & Testing Snort
+
+### 1. Run Snort in NIDS Mode (Console Alerts)
+```bash
+sudo snort -A console -q -c /etc/snort/snort.conf -i eth0
+```
+
+### 2. Generate Test Traffic (From Client/Attacker)
+```bash
+# Test 1: ICMP Ping
+ping -c 3 <SNORT_IP>
+
+# Test 2: HTTP Rule Trigger
+curl "http://<SNORT_IP>/?cmd=/bin/bash"
+```
+
+---
+
+## 📄 Logs
+Alert logs are written to `/var/log/snort/alert`. To monitor logs live in a separate terminal:
+```bash
+sudo tail -f /var/log/snort/alert
+```
