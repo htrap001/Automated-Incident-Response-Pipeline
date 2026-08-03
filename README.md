@@ -20,7 +20,7 @@ This repository contains the configuration, custom rules, and verification scrip
 ### 1. Install Dependencies & Snort 2
 ```bash
 sudo apt update
-sudo apt install -y snort ethtool curl
+sudo apt install -y snort curl
 ```
 <img width="1920" height="1080" alt="Screenshot (563)" src="https://github.com/user-attachments/assets/cdf646dc-d06d-4a79-9551-00fc1972baae" />
 *(During installation, set your HOME_NET IP range, e.g., `192.168.1.0/24` or `10.0.2.0/24`)*
