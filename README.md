@@ -1,4 +1,4 @@
-# Snort 2 IDS/IPS Lab on Ubuntu
+# Snort 2 IDS/IPS Lab
 
 A lightweight, practical guide and setup for running **Snort 2** as a Inline Intrusion Prevention System (IPS) on Ubuntu Linux.
 
